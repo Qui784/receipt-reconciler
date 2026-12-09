@@ -75,14 +75,28 @@ router.post(
         }
 
         const [header, ...purchases] = rows;
-        const expectedHeader = ["posted_on", "description", "amount"];
+        const standardHeader = ["posted_on", "description", "amount"];
+        const appleHeader = [
+            "Transaction Date",
+            "Clearing Date",
+            "Description",
+            "Merchant",
+            "Category",
+            "Type",
+            "Amount (USD)",
+            "Purchased By"
+        ];
 
-        if (
-            !header ||
-            header.length !== expectedHeader.length ||
-            !expectedHeader.every((name, index) => header[index] === name)
-        ) {
-            res.status(400).json({ error: "Expected CSV header: posted_on,description,amount" });
+        function matchesHeader(expected: string[]): boolean {
+            return header?.length === expected.length && expected.every((name, index) => header[index] === name);
+        }
+
+        const isAppleCard = matchesHeader(appleHeader);
+
+        if (!isAppleCard && !matchesHeader(standardHeader)) {
+            res.status(400).json({
+                error: "Expected a standard statement CSV or an Apple Card transaction export."
+            });
             return;
         }
 
@@ -98,8 +112,38 @@ router.post(
         }[] = [];
 
         for (const [index, purchase] of purchases.entries()) {
-            const [postedOn, rawDescription, rawAmount] = purchase;
             const record = index + 2; // CSV record number (header is row 1)
+            let [postedOn, rawDescription, rawAmount] = purchase;
+
+            if (isAppleCard) {
+                const [, clearingDate, appleDescription, merchant, , type, amount] = purchase;
+
+                if (type.trim() !== "Purchase") {
+                    res.status(400).json({
+                        record,
+                        field: "Type",
+                        error: `Apple Card transaction type "${type}" is not supported yet.`
+                    });
+                    return;
+                }
+
+                const dateParts = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(clearingDate.trim());
+
+                if (!dateParts) {
+                    res.status(400).json({
+                        record,
+                        field: "Clearing Date",
+                        error: "Expected an Apple Card clearing date in MM/DD/YYYY format."
+                    });
+                    return;
+                }
+
+                const [, month, day, year] = dateParts;
+                postedOn = `${year}-${month}-${day}`;
+                rawDescription = merchant.trim() || appleDescription.trim();
+                rawAmount = amount;
+            }
+
             const description = rawDescription.trim();
 
             console.log("postedOn received:", JSON.stringify(postedOn));
@@ -138,12 +182,6 @@ router.post(
                 amount_cents: amountCents.toString()
             });
         }
-
-        // res.json({
-        //     accountId: req.params.accountId,
-        //     parsedCount: transactions.length,
-        //     transactions
-        // });
 
         const accountId = Number(req.params.accountId);
 
