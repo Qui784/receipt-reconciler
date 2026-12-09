@@ -1,5 +1,7 @@
 import { parse } from "csv-parse/sync";
 import express from "express";
+import { createHash } from "node:crypto";
+import { pool } from "./db.ts";
 
 const router = express.Router();
 
@@ -39,14 +41,22 @@ function parseAmountCents(value: string): bigint | null {
 
 router.post(
     "/accounts/:accountId/statements",
-    express.text({ type: "text/csv" }),
-    (req, res) => {
+    express.raw({ type: "text/csv" }),
+    async (req, res, next) => {
         if (!req.is("text/csv")) {
             res.status(415).json({ error: "Send the statement as text/csv." });
             return;
         }
 
-        if (typeof req.body !== "string" || req.body.trim() === "") {
+        if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+            res.status(400).json({ error: "The CSV is empty." });
+            return;
+        }
+
+        const csvBytes = req.body;
+        const csvText = csvBytes.toString("utf8");
+
+        if (csvText.trim() === "") {
             res.status(400).json({ error: "The CSV is empty." });
             return;
         }
@@ -54,7 +64,7 @@ router.post(
         let rows: string[][];
 
         try {
-            rows = parse(req.body, {
+            rows = parse(csvText, {
                 bom: true,
                 trim: true,
                 skip_empty_lines: true
@@ -129,11 +139,79 @@ router.post(
             });
         }
 
-        res.json({
-            accountId: req.params.accountId,
-            parsedCount: transactions.length,
-            transactions
-        });
+        // res.json({
+        //     accountId: req.params.accountId,
+        //     parsedCount: transactions.length,
+        //     transactions
+        // });
+
+        const accountId = Number(req.params.accountId);
+
+        if (!/^[1-9]\d*$/.test(req.params.accountId) || accountId > 2147483647) {
+            res.status(400).json({ error: "Invalid card account ID." });
+            return;
+        }
+
+        const fileHash = createHash("sha256").update(csvBytes).digest("hex");
+        const filename = req.get("X-Filename")?.trim() || "statement.csv";
+
+        try {
+            const client = await pool.connect();
+
+            try {
+                await client.query("BEGIN");
+
+                const account = await client.query(
+                    "SELECT id FROM card_account WHERE id = $1 FOR KEY SHARE",
+                    [accountId]
+                );
+
+                if (account.rowCount === 0) {
+                    await client.query("ROLLBACK");
+                    res.status(404).json({ error: "Card account does not exist." });
+                    return;
+                }
+
+                const batch = await client.query(
+                    `INSERT INTO import_batch (kind, card_account_id, filename, file_sha256)
+                    VALUES ('statement', $1, $2, $3)
+                    ON CONFLICT (card_account_id, file_sha256) WHERE kind = 'statement'
+                    DO NOTHING
+                    RETURNING id`,
+                    [accountId, filename, fileHash]
+                );
+
+                if (batch.rowCount === 0) {
+                    await client.query("ROLLBACK");
+                    res.status(409).json({ error: "This statement was already imported for  this card." });
+                    return;
+                }
+
+                const batchId = batch.rows[0].id;
+
+                for (const purchase of transactions) {
+                    await client.query(
+                        `INSERT INTO card_transaction
+                            (batch_id, posted_on, description, vendor_key, amount_cents, default_category_id)
+                        VALUES (
+                            $1, $2, $3, lower(trim($3)), $4,
+                            (SELECT category_id FROM vendor_category_rule WHERE vendor_key = lower(trim($3)))
+                        )`,
+                        [batchId, purchase.posted_on, purchase.description, purchase.amount_cents]
+                    );
+                }
+
+                await client.query("COMMIT");
+                res.status(201).json({ batchId, accountId, imported: transactions.length });
+            } catch (error) {
+                await client.query("ROLLBACK")
+                throw error;
+            } finally {
+                client.release();
+            }
+        } catch (error) {
+            next(error);
+        }
     }
 );
 
