@@ -1,7 +1,41 @@
-import express from "express";
 import { parse } from "csv-parse/sync";
+import express from "express";
 
 const router = express.Router();
+
+function isValidPurchaseDate(value: string): boolean {
+    // check if text has the right shape
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) {
+        return false;
+    }
+
+    const date = new Date(`${value}T00:00:00Z`);
+
+    // return the date if it exists
+    return (
+        !Number.isNaN(date.getTime()) &&
+        date.toISOString().slice(0, 10) === value
+    );
+}
+
+// convert dollars to cents
+function parseAmountCents(value: string): bigint | null {
+    const parts = /^([+-]?)(\d+)(?:\.(\d{1,2}))?$/.exec(value);
+    if (!parts) return null;
+
+    const [, sign, dollars, fraction = ""] = parts;
+    const wholeDollars = dollars.replace(/^0+/, "") || "0";
+    if (wholeDollars.length > 17) return null;
+
+    const cents = BigInt(wholeDollars) * 100n + BigInt(fraction.padEnd(2, "0"));
+    const signedCents = sign === "-" ? -cents : cents;
+
+    const min = -(2n ** 63n);
+    const max = 2n ** 63n - 1n;
+    if (signedCents < min || signedCents > max) return null;
+
+    return signedCents;
+}
 
 router.post(
     "/accounts/:accountId/statements",
@@ -47,11 +81,53 @@ router.post(
             return;
         }
 
-        const transactions = purchases.map(([posted_on, description, amount]) => ({
-            posted_on,
-            description,
-            amount
-        }));
+        const transactions: {
+            posted_on: string;
+            description: string;
+            amount_cents: string;
+        }[] = [];
+
+        for (const [index, purchase] of purchases.entries()) {
+            const [postedOn, rawDescription, rawAmount] = purchase;
+            const record = index + 2; // CSV record number (header is row 1)
+            const description = rawDescription.trim();
+
+            console.log("postedOn received:", JSON.stringify(postedOn));
+            if (!isValidPurchaseDate(postedOn)) {
+                res.status(400).json({
+                    record,
+                    field: "posted_on",
+                    error: "Enter a real date in YYYY-MM-DD format."
+                });
+                return;
+            }
+
+            if (!description) {
+                res.status(400).json({
+                    record,
+                    field: "description",
+                    error: "Enter a vendor description."
+                });
+                return;
+            }
+
+            const amountCents = parseAmountCents(rawAmount.trim());
+
+            if (amountCents === null) {
+                res.status(400).json({
+                    record,
+                    field: "amount",
+                    error: "Enter a USD amount within range with up to two decimal places."
+                });
+                return;
+            }
+
+            transactions.push({
+                posted_on: postedOn,
+                description,
+                amount_cents: amountCents.toString()
+            });
+        }
 
         res.json({
             accountId: req.params.accountId,
