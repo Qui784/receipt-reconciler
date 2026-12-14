@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react';
-import type { CardAccount } from '../../types';
+import { importStatement } from '../../api/statements';
+import type { CardAccount, StatementImportResult } from '../../types';
 
 export default function ImportStatementScreen() {
+    // state declarations
     const [accounts, setAccounts] = useState<CardAccount[]>([]);
     const [accountId, setAccountId] = useState<number | null>(null);
     const [file, setFile] = useState<File | null>(null);
+    const [isImporting, setIsImporting] = useState(false);
+    const [importResult, setImportResult] = useState<StatementImportResult | null>(null);
+    const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
     async function fetchAccounts() {
@@ -21,9 +26,28 @@ export default function ImportStatementScreen() {
     });
     }, []);
 
-    function handleImport() {
-        if (accountId === null || file === null) {
+    async function handleImport() {
+        if (accountId === null || file === null || isImporting) {
             return;
+        }
+
+        // state updates
+        setIsImporting(true);
+        setError(null);
+        setImportResult(null);
+
+        // attempt to send the file and receive a result
+        try {
+            const result = await importStatement(accountId, file);
+            setImportResult(result);
+        } catch (error) { // handle rejected upload or network error
+            if (error instanceof Error) {
+                setError(error.message);
+            } else {
+                setError("An unexpected error occurred.");
+            }
+        } finally { // reset the loading state
+            setIsImporting(false);
         }
 
         console.log("Selected account:", accountId);
@@ -42,9 +66,12 @@ export default function ImportStatementScreen() {
             Card account
             <select 
                 value={accountId ?? ''}
+                disabled={isImporting}
                 onChange={(event) => {
                     const selected = event.currentTarget.value;
                     setAccountId(selected === '' ? null : Number(selected));
+                    setError(null);
+                    setImportResult(null);
                 }}
             >
                 <option value="">Choose a card</option>
@@ -64,9 +91,12 @@ export default function ImportStatementScreen() {
             <input
                 type="file"
                 accept=".csv,text/csv"
+                disabled={isImporting}
                 onChange={(event) => {
                     const selectedFile = event.currentTarget.files?.[0] ?? null;
                     setFile(selectedFile);
+                    setError(null);
+                    setImportResult(null);
                 }}
             />
         </label>
@@ -82,11 +112,24 @@ export default function ImportStatementScreen() {
 
         <button
             type="button"
-            disabled={accountId === null || file === null}
+            disabled={accountId === null || file === null || isImporting}
             onClick={handleImport}
         >
-            Import Statement
+            {isImporting ? "Importing..." : "Import Statement"}
         </button>
+        {importResult && (
+            <div role="status">
+                <h3>Statement imported successfully!</h3>
+                <p>Transactions imported: {importResult.imported}</p>
+                <p>Batch ID: {importResult.batchId}</p>
+            </div>
+        )}
+        {error && (
+            <div role="alert">
+                <h3>Import failed</h3>
+                <p>{error}</p>
+            </div>
+        )}
     </main>
     );
 }
