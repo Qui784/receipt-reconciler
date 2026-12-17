@@ -1,3 +1,4 @@
+/* Statment Import Screen */
 import { useEffect, useState } from 'react';
 import { importStatement } from '../../api/statements';
 import type { CardAccount, StatementImportResult } from '../../types';
