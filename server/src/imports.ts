@@ -114,11 +114,12 @@ router.post(
         for (const [index, purchase] of purchases.entries()) {
             const record = index + 2; // CSV record number (header is row 1)
             let [postedOn, rawDescription, rawAmount] = purchase;
+            let transactionTypes = ["Purchase", "Credit", "Debit", "Payment"];
 
             if (isAppleCard) {
                 const [, clearingDate, appleDescription, merchant, , type, amount] = purchase;
 
-                if (type.trim() !== "Purchase") {
+                if (!transactionTypes.includes(type.trim())) {
                     res.status(400).json({
                         record,
                         field: "Type",
