@@ -2,6 +2,8 @@
 import { useState } from "react";
 import type { CardAccount } from "../../types";
 import AccountSelect from "../../components/AccountSelect";
+import { createReceipt } from "../../api/receipts";
+import type { SavedReceipt } from "../../types";
 
 type AddReceiptScreenProps = {
     accounts: CardAccount[];
@@ -16,14 +18,43 @@ export default function AddReceiptScreen({
 
     const [accountId, setAccountId] = useState<number | null>(null);
 
-    function handleSaveReceipt() {
+    const [isSaving, setIsSaving] = useState(false);
+    const [savedReceipt, setSavedReceipt] = useState<SavedReceipt | null>(null);
+    const [error, setError] = useState<string | null>(null);
+
+    async function handleSaveReceipt() {
+        if (isSaving) return;
+
         const receipt = {
             vendor: vendor.trim(),
             issued_on: issuedOn,
             amount: amount.trim(),
             card_account_id: accountId
         };
-        console.log('Receipt:', receipt);
+
+        setIsSaving(true);
+        setError(null);
+        setSavedReceipt(null);
+
+        try {
+            const result = await createReceipt(receipt);
+
+            setSavedReceipt(result);
+
+            setVendor("");
+            setIssuedOn("");
+            setAmount("");
+            setAccountId(null);
+        } catch (error) {
+            if (error instanceof Error) {
+                setError(error.message);
+            } else {
+                setError("An unexpected error occurred.");
+            }
+        } finally {
+            setIsSaving(false);
+        }
+
     }
 
     return (
@@ -41,6 +72,7 @@ export default function AddReceiptScreen({
                     onChange={(event) =>
                         setVendor(event.currentTarget.value)
                     }
+                    disabled={isSaving}
                     required
                 />
             </label>
@@ -54,6 +86,7 @@ export default function AddReceiptScreen({
                     onChange={(event) => 
                         setIssuedOn(event.currentTarget.value)
                     }
+                    disabled={isSaving}
                     required
                 />
             </label>
@@ -69,6 +102,7 @@ export default function AddReceiptScreen({
                     onChange={(event) =>
                         setAmount(event.currentTarget.value)
                     }
+                    disabled={isSaving}
                     required
                 />
             </label>
@@ -78,19 +112,36 @@ export default function AddReceiptScreen({
                 value={accountId}
                 onSelect={setAccountId}
                 placeholder="Unknown card"
+                disabled={isSaving}
             />
 
             <button
                 type="button"
                 onClick={handleSaveReceipt}
                 disabled={
+                    isSaving ||
                     vendor.trim() === '' ||
                     issuedOn === '' ||
                     amount.trim() === ''
                 }
             >
-                Save Receipt
+                {isSaving ? "Saving..." : "Save Receipt"}
             </button>
+
+            {savedReceipt && (
+                <div role="status">
+                    <h3>Receipt saved successfully!</h3>
+                    <p>Receipt ID: {savedReceipt.id}</p>
+                    <p>Vendor: {savedReceipt.vendor}</p>
+                </div>
+            )}
+
+            {error && (
+                <div role="alert">
+                    <h3>Could not save receipt</h3>
+                    <p>{error}</p>
+                </div>
+            )}
         </main>
     );
 }
