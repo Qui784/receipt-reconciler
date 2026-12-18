@@ -1,31 +1,23 @@
 /* Statment Import Screen */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { importStatement } from '../../api/statements';
 import type { CardAccount, StatementImportResult } from '../../types';
+import AccountSelect from '../../components/AccountSelect';
 
-export default function ImportStatementScreen() {
+type ImportStatementScreenProps = {
+    accounts: CardAccount[];
+};
+
+export default function ImportStatementScreen({
+    accounts
+}: ImportStatementScreenProps) {
+    
     // state declarations
-    const [accounts, setAccounts] = useState<CardAccount[]>([]);
     const [accountId, setAccountId] = useState<number | null>(null);
     const [file, setFile] = useState<File | null>(null);
     const [isImporting, setIsImporting] = useState(false);
     const [importResult, setImportResult] = useState<StatementImportResult | null>(null);
     const [error, setError] = useState<string | null>(null);
-
-    useEffect(() => {
-    async function fetchAccounts() {
-        const response = await fetch('/api/accounts');
-
-        if (!response.ok) throw new Error(`HTTP error! Status: ${response.status}`);
-
-        const data: CardAccount[] = await response.json();
-        setAccounts(data);
-    }
-
-    fetchAccounts().catch((error) => {
-        console.error("Could not load card accounts", error);
-    });
-    }, []);
 
     async function handleImport() {
         if (accountId === null || file === null || isImporting) {
@@ -63,26 +55,16 @@ export default function ImportStatementScreen() {
         {/* TESTING */}
         <p>Accounts loaded: {accounts.length}</p>
 
-        <label>
-            Card account
-            <select 
-                value={accountId ?? ''}
-                disabled={isImporting}
-                onChange={(event) => {
-                    const selected = event.currentTarget.value;
-                    setAccountId(selected === '' ? null : Number(selected));
-                    setError(null);
-                    setImportResult(null);
-                }}
-            >
-                <option value="">Choose a card</option>
-                {accounts.map((account) => (
-                    <option key={account.id} value={account.id}>
-                        {account.label}
-                    </option>
-                ))}
-            </select>
-        </label>
+        <AccountSelect
+            accounts={accounts}
+            value={accountId}
+            onSelect={(id) => {
+                setAccountId(id);
+                setError(null);
+                setImportResult(null);
+            }}
+            disabled={isImporting}
+        />
 
         {/* TESTING */}
         <p>Selected account ID: {accountId ?? 'None'}</p>
