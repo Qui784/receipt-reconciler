@@ -4,6 +4,7 @@ import type { CardAccount } from "../../types";
 import AccountSelect from "../../components/AccountSelect";
 import { createReceipt } from "../../api/receipts";
 import type { SavedReceipt } from "../../types";
+import ReceiptImagePicker from "../../components/ReceiptImagePicker";
 
 type AddReceiptScreenProps = {
     accounts: CardAccount[];
@@ -15,14 +16,16 @@ export default function AddReceiptScreen({
     const [vendor, setVendor] = useState('');
     const [issuedOn, setIssuedOn] = useState('');
     const [amount, setAmount] = useState('');
-
     const [accountId, setAccountId] = useState<number | null>(null);
+    
+    const [receiptImage, setReceiptImage] = useState<File | null>(null);
 
     const [isSaving, setIsSaving] = useState(false);
     const [savedReceipt, setSavedReceipt] = useState<SavedReceipt | null>(null);
     const [error, setError] = useState<string | null>(null);
 
-    async function handleSaveReceipt() {
+    async function handleSaveReceipt( event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
         if (isSaving) return;
 
         const receipt = {
@@ -45,6 +48,7 @@ export default function AddReceiptScreen({
             setIssuedOn("");
             setAmount("");
             setAccountId(null);
+            setReceiptImage(null);
         } catch (error) {
             if (error instanceof Error) {
                 setError(error.message);
@@ -61,8 +65,14 @@ export default function AddReceiptScreen({
         <main>
             <h1>Add Receipt</h1>
             <p>Enter your receipt information below.</p>
+
+            <ReceiptImagePicker
+                image={receiptImage}
+                onImageChange={setReceiptImage}
+            />
             
-            <label>
+            <form onSubmit={handleSaveReceipt}>
+                <label>
                 Vendor
 
                 <input
@@ -75,58 +85,58 @@ export default function AddReceiptScreen({
                     disabled={isSaving}
                     required
                 />
-            </label>
+                </label>
 
-            <label>
-                Purchase date
+                <label>
+                    Purchase date
 
-                <input
-                    type="date"
-                    value={issuedOn}
-                    onChange={(event) => 
-                        setIssuedOn(event.currentTarget.value)
-                    }
+                    <input
+                        type="date"
+                        value={issuedOn}
+                        onChange={(event) => 
+                            setIssuedOn(event.currentTarget.value)
+                        }
+                        disabled={isSaving}
+                        required
+                    />
+                </label>
+                
+                <label>
+                    Amount (USD)
+
+                    <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="0.00"
+                        value={amount}
+                        onChange={(event) =>
+                            setAmount(event.currentTarget.value)
+                        }
+                        disabled={isSaving}
+                        required
+                    />
+                </label>
+
+                <AccountSelect
+                    accounts={accounts}
+                    value={accountId}
+                    onSelect={setAccountId}
+                    placeholder="Unknown card"
                     disabled={isSaving}
-                    required
                 />
-            </label>
-            
-            <label>
-                Amount (USD)
 
-                <input
-                    type="text"
-                    inputMode="decimal"
-                    placeholder="0.00"
-                    value={amount}
-                    onChange={(event) =>
-                        setAmount(event.currentTarget.value)
+                 <button
+                    type="submit"
+                    disabled={
+                        isSaving ||
+                        vendor.trim() === '' ||
+                        issuedOn === '' ||
+                        amount.trim() === ''
                     }
-                    disabled={isSaving}
-                    required
-                />
-            </label>
-
-            <AccountSelect
-                accounts={accounts}
-                value={accountId}
-                onSelect={setAccountId}
-                placeholder="Unknown card"
-                disabled={isSaving}
-            />
-
-            <button
-                type="button"
-                onClick={handleSaveReceipt}
-                disabled={
-                    isSaving ||
-                    vendor.trim() === '' ||
-                    issuedOn === '' ||
-                    amount.trim() === ''
-                }
-            >
-                {isSaving ? "Saving..." : "Save Receipt"}
-            </button>
+                >
+                    {isSaving ? "Saving..." : "Save Receipt"}
+                </button>
+            </form>
 
             {savedReceipt && (
                 <div role="status">
