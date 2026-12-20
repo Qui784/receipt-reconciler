@@ -5,6 +5,7 @@ import AccountSelect from "../../components/AccountSelect";
 import { createReceipt } from "../../api/receipts";
 import type { SavedReceipt } from "../../types";
 import ReceiptImagePicker from "../../components/ReceiptImagePicker";
+import { scanReceipt } from "../../utils/receiptOCR";
 
 type AddReceiptScreenProps = {
     accounts: CardAccount[];
@@ -20,13 +21,18 @@ export default function AddReceiptScreen({
     
     const [receiptImage, setReceiptImage] = useState<File | null>(null);
 
+    const [isScanning, setIsScanning] = useState(false);
+    const [scanProgress, setScanProgress] = useState(0);
+    const [extractedText, setExtractedText] = useState("");
+    const [scanError, setScanError] = useState<string | null>(null);
+
     const [isSaving, setIsSaving] = useState(false);
     const [savedReceipt, setSavedReceipt] = useState<SavedReceipt | null>(null);
     const [error, setError] = useState<string | null>(null);
 
     async function handleSaveReceipt( event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        if (isSaving) return;
+        if (isSaving || isScanning) return;
 
         const receipt = {
             vendor: vendor.trim(),
@@ -48,7 +54,7 @@ export default function AddReceiptScreen({
             setIssuedOn("");
             setAmount("");
             setAccountId(null);
-            setReceiptImage(null);
+            handleReceiptImageChange(null);
         } catch (error) {
             if (error instanceof Error) {
                 setError(error.message);
@@ -61,15 +67,101 @@ export default function AddReceiptScreen({
 
     }
 
+    async function handleScanReceipt() {
+        // guard clause
+        if (!receiptImage || isScanning || isSaving) return;
+
+        setIsScanning(true);
+        setScanProgress(0);
+        setExtractedText("");
+        setScanError(null);
+
+        // call the OCR utility
+        try {
+            const text = await scanReceipt(
+                receiptImage,
+                setScanProgress
+            );
+
+            if (!text) {
+                setScanError(
+                    "No text detected. Try a clearer image."
+                );
+                return;
+            }
+
+            setExtractedText(text);
+        } catch (error) {
+            console.error("Receipt scanning failed:", error);
+
+            setScanError(
+                "Unable to scan this receipt. Try another image or enter the details manually."
+            );
+        } finally {
+            setIsScanning(false);
+        }
+    }
+
+    // clear the previous scan when selected image changes
+    function handleReceiptImageChange(file: File | null) {
+        setReceiptImage(file);
+        setExtractedText("");
+        setScanProgress(0);
+        setScanError(null);
+    }
+
     return (
         <main>
             <h1>Add Receipt</h1>
             <p>Enter your receipt information below.</p>
 
-            <ReceiptImagePicker
-                image={receiptImage}
-                onImageChange={setReceiptImage}
-            />
+            <fieldset disabled={isScanning || isSaving}>
+                <ReceiptImagePicker
+                    image={receiptImage}
+                    onImageChange={handleReceiptImageChange}
+                />
+            </fieldset>
+
+            {/* Scan receipt button*/}
+            {receiptImage && (
+                <button
+                    type="button"
+                    onClick={handleScanReceipt}
+                    disabled={isScanning || isSaving}
+                >
+                    {isScanning ? "Scanning..." : "Scan Receipt"}
+                </button>
+            )}
+
+            {/* Display scanning progress */}
+            {isScanning && (
+                <div>
+                    <p>
+                        {scanProgress === 0
+                        ? "Preparing scanner..."
+                        : `Scanning receipt... ${scanProgress}%`}
+                    </p>
+
+                    <progress
+                        aria-label="Receipt scanning progress"
+                        value={scanProgress}
+                        max={100}
+                    />
+                </div>
+            )}
+
+            {/* Display scanning errors */}
+            {scanError && (
+                <p role="alert">{scanError}</p>
+            )}
+
+            {/* Display the extracted text */}
+            {extractedText && (
+                <section>
+                    <h2>Extracted Receipt Text</h2>
+                    <pre>{extractedText}</pre>
+                </section>
+            )}
             
             <form onSubmit={handleSaveReceipt}>
                 <label>
@@ -131,7 +223,8 @@ export default function AddReceiptScreen({
                         isSaving ||
                         vendor.trim() === '' ||
                         issuedOn === '' ||
-                        amount.trim() === ''
+                        amount.trim() === '' ||
+                        isScanning
                     }
                 >
                     {isSaving ? "Saving..." : "Save Receipt"}
