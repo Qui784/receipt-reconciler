@@ -6,6 +6,7 @@ import { createReceipt } from "../../api/receipts";
 import type { SavedReceipt } from "../../types";
 import ReceiptImagePicker from "../../components/ReceiptImagePicker";
 import { scanReceipt } from "../../utils/receiptOCR";
+import { parseReceiptText, type ParsedReceipt } from "../../utils/parseReceiptText";
 
 type AddReceiptScreenProps = {
     accounts: CardAccount[];
@@ -25,6 +26,8 @@ export default function AddReceiptScreen({
     const [scanProgress, setScanProgress] = useState(0);
     const [extractedText, setExtractedText] = useState("");
     const [scanError, setScanError] = useState<string | null>(null);
+   
+    const [parsedReceipt, setParsedReceipt] = useState<ParsedReceipt | null>(null);
 
     const [isSaving, setIsSaving] = useState(false);
     const [savedReceipt, setSavedReceipt] = useState<SavedReceipt | null>(null);
@@ -75,6 +78,7 @@ export default function AddReceiptScreen({
         setScanProgress(0);
         setExtractedText("");
         setScanError(null);
+        setParsedReceipt(null);
 
         // call the OCR utility
         try {
@@ -91,6 +95,10 @@ export default function AddReceiptScreen({
             }
 
             setExtractedText(text);
+
+            const parsed = parseReceiptText(text);
+
+            setParsedReceipt(parsed);
         } catch (error) {
             console.error("Receipt scanning failed:", error);
 
@@ -108,6 +116,30 @@ export default function AddReceiptScreen({
         setExtractedText("");
         setScanProgress(0);
         setScanError(null);
+        setParsedReceipt(null);
+
+        if (file && receiptImage) {
+            setVendor("");
+            setIssuedOn("");
+            setAmount("");
+            setAccountId(null);
+        }
+    }
+
+    function handleApplyReceipt() {
+        if (!parsedReceipt) return;
+
+        if (parsedReceipt.vendor) {
+            setVendor(parsedReceipt.vendor);
+        }
+
+        if (parsedReceipt.issuedOn) {
+            setIssuedOn(parsedReceipt.issuedOn);
+        }
+
+        if (parsedReceipt.amount) {
+            setAmount(parsedReceipt.amount);
+        }
     }
 
     return (
@@ -160,6 +192,38 @@ export default function AddReceiptScreen({
                 <section>
                     <h2>Extracted Receipt Text</h2>
                     <pre>{extractedText}</pre>
+                </section>
+            )}
+
+            {/* Display the extracted information */}
+            {parsedReceipt && (
+                <section>
+                    <h2>Detected Receipt Information</h2>
+
+                    <p>
+                        Vendor: {parsedReceipt.vendor ?? "Not detected"}
+                    </p>
+
+                    <p>
+                        Date: {parsedReceipt.issuedOn ?? "Not detected"}
+                    </p>
+
+                    <p>
+                        Amount:{" "}
+                        {parsedReceipt.amount ? `$${parsedReceipt.amount}` : "Not detected"}
+                    </p>
+
+                    <button
+                        type="button"
+                        onClick={handleApplyReceipt}
+                        disabled={
+                            isScanning || isSaving || !(
+                                parsedReceipt.vendor ||
+                                parsedReceipt.issuedOn ||
+                                parsedReceipt.amount
+                            )
+                        }
+                    >Use Detected Information</button>
                 </section>
             )}
             
