@@ -75,17 +75,17 @@ function extractTotal(lines: string[]): string | null {
 function extractVendor(lines: string[]): string | null {
     const header = lines.slice(0,5).join("\n");
 
-    const knownVendor = header.match(/\b(?:Walmart | Wawa)\b/i);
+    const knownVendor = header.match(/\b(?:Walmart|Wawa)\b/i);
 
     if (knownVendor) {
         return knownVendor[0];
     }
 
     const firstLine = lines[0] ?? "";
-    const looksLikeVendor = /^[a-z][a-z `&.-]{3,49}$/i.test(firstLine);
+    const looksLikeVendor = /^[a-z][a-z '&.-]{3,49}$/i.test(firstLine);
     const isPromotional = /^(see |thank |welcome |receipt\b)/i.test(firstLine);
 
-    if (looksLikeVendor && isPromotional) {
+    if (looksLikeVendor && !isPromotional) {
         return firstLine;
     }
 

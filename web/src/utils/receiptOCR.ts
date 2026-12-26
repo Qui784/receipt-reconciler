@@ -2,7 +2,7 @@
 import { createWorker } from "tesseract.js";
 
 export async function scanReceipt(
-    image: File,
+    image: File | HTMLCanvasElement,
     onProgress: (progress: number) => void
 ): Promise<string> {
     const worker = await createWorker("eng", 1, {

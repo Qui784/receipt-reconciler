@@ -1,12 +1,12 @@
 /* Manual Receipt Entry Screen */
 import { useState } from "react";
-import type { CardAccount } from "../../types";
-import AccountSelect from "../../components/AccountSelect";
 import { createReceipt } from "../../api/receipts";
-import type { SavedReceipt } from "../../types";
+import AccountSelect from "../../components/AccountSelect";
 import ReceiptImagePicker from "../../components/ReceiptImagePicker";
-import { scanReceipt } from "../../utils/receiptOCR";
+import type { CardAccount, SavedReceipt } from "../../types";
 import { parseReceiptText, type ParsedReceipt } from "../../utils/parseReceiptText";
+import { preprocessReceipt } from "../../utils/preprocessReceipt";
+import { scanReceipt } from "../../utils/receiptOCR";
 
 type AddReceiptScreenProps = {
     accounts: CardAccount[];
@@ -70,7 +70,7 @@ export default function AddReceiptScreen({
 
     }
 
-    async function handleScanReceipt() {
+    async function handleScanReceipt(enhance: boolean) {
         // guard clause
         if (!receiptImage || isScanning || isSaving) return;
 
@@ -82,8 +82,9 @@ export default function AddReceiptScreen({
 
         // call the OCR utility
         try {
+            const imageToScan = enhance ? await preprocessReceipt(receiptImage) : receiptImage;
             const text = await scanReceipt(
-                receiptImage,
+                imageToScan,
                 setScanProgress
             );
 
@@ -154,15 +155,26 @@ export default function AddReceiptScreen({
                 />
             </fieldset>
 
-            {/* Scan receipt button*/}
+            {/* Scan receipt button */}
             {receiptImage && (
-                <button
-                    type="button"
-                    onClick={handleScanReceipt}
-                    disabled={isScanning || isSaving}
-                >
-                    {isScanning ? "Scanning..." : "Scan Receipt"}
-                </button>
+                <div>
+                    <button
+                        type="button"
+                        onClick={() => handleScanReceipt(false)}
+                        disabled={isScanning || isSaving}
+                    >
+                        Scan Original
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => handleScanReceipt(true)}
+                        disabled={isScanning || isSaving}
+                    >
+                        Scan Enhanced
+                    </button>
+                </div>
+                
             )}
 
             {/* Display scanning progress */}
