@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node src/server.ts",
+    "start": "tsx src/server.ts",
     "migrate": "node-pg-migrate up"
   },
   "keywords": [],
@@ -20,9 +20,10 @@
   },
   "devDependencies": {
     "@types/express": "^4.17.25",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
-    "node-pg-migrate": "^9.0.0"
+    "node-pg-migrate": "^9.0.0",
+    "tsx": "^4.23.15"
   },
   "scrripts": {
     "seed": "node scripts/seed.ts"
