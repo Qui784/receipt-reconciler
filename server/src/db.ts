@@ -1,3 +1,4 @@
+/* Manage PostgreSQL connection pool */
 import pg from "pg";
 
 const connectionString = process.env.DATABASE_URL;

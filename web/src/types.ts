@@ -8,3 +8,18 @@ export type StatementImportResult = {
   accountId: number;
   imported: number; // number of transactions imported in the statement
 };
+
+export type NewReceipt = {
+  vendor: string;
+  issued_on: string;
+  amount: string;
+  card_account_id: number | null;
+};
+
+export type SavedReceipt = {
+  id: number;
+  vendor: string;
+  issued_on: string;
+  amount_cents: string;
+  card_account_id: number | null;
+};
