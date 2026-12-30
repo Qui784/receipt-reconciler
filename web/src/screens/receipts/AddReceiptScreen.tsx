@@ -1,16 +1,19 @@
 /* Manual Receipt Entry Screen */
 import { useState } from "react";
-import { createReceipt } from "../../api/receipts";
+import { createReceipt, extractReceiptAI } from "../../api/receipts";
 import AccountSelect from "../../components/AccountSelect";
 import ReceiptImagePicker from "../../components/ReceiptImagePicker";
 import type { CardAccount, SavedReceipt } from "../../types";
 import { parseReceiptText, type ParsedReceipt } from "../../utils/parseReceiptText";
 import { preprocessReceipt } from "../../utils/preprocessReceipt";
 import { scanReceipt } from "../../utils/receiptOCR";
+import AIScanProgress from "../../components/AIScanProgress";
 
 type AddReceiptScreenProps = {
     accounts: CardAccount[];
 };
+
+type ScanMethod = "original" | "enhanced" | "ai";
 
 export default function AddReceiptScreen({
     accounts
@@ -22,7 +25,8 @@ export default function AddReceiptScreen({
     
     const [receiptImage, setReceiptImage] = useState<File | null>(null);
 
-    const [isScanning, setIsScanning] = useState(false);
+    const [scanMethod, setScanMethod] = useState<ScanMethod | null>(null);
+    const isScanning = scanMethod !== null;
     const [scanProgress, setScanProgress] = useState(0);
     const [extractedText, setExtractedText] = useState("");
     const [scanError, setScanError] = useState<string | null>(null);
@@ -70,19 +74,30 @@ export default function AddReceiptScreen({
 
     }
 
-    async function handleScanReceipt(enhance: boolean) {
+    async function handleScanReceipt(method: ScanMethod) {
         // guard clause
         if (!receiptImage || isScanning || isSaving) return;
 
-        setIsScanning(true);
+        setScanMethod(method);
         setScanProgress(0);
         setExtractedText("");
         setScanError(null);
         setParsedReceipt(null);
+        setSavedReceipt(null);
 
         // call the OCR utility
         try {
-            const imageToScan = enhance ? await preprocessReceipt(receiptImage) : receiptImage;
+            // AI extraction
+            if (method === "ai") {
+                const parsed = await extractReceiptAI(receiptImage);
+
+                setParsedReceipt(parsed);
+
+                return;
+            }
+
+            // standard or enhanced OCR
+            const imageToScan = method === "enhanced" ? await preprocessReceipt(receiptImage) : receiptImage;
             const text = await scanReceipt(
                 imageToScan,
                 setScanProgress
@@ -103,11 +118,13 @@ export default function AddReceiptScreen({
         } catch (error) {
             console.error("Receipt scanning failed:", error);
 
-            setScanError(
-                "Unable to scan this receipt. Try another image or enter the details manually."
-            );
+            if (method === "ai" && error instanceof Error) {
+                setScanError(error.message);
+            } else {
+                setScanError("Unable to scan this receipt. Try another image or enter the details manually.");
+            }
         } finally {
-            setIsScanning(false);
+            setScanMethod(null);
         }
     }
 
@@ -155,30 +172,38 @@ export default function AddReceiptScreen({
                 />
             </fieldset>
 
-            {/* Scan receipt button */}
+            {/* Scan receipt buttons */}
             {receiptImage && (
                 <div>
                     <button
                         type="button"
-                        onClick={() => handleScanReceipt(false)}
+                        onClick={() => handleScanReceipt("original")}
                         disabled={isScanning || isSaving}
                     >
-                        Scan Original
+                        {scanMethod === "original" ? "Scanning..." : "Scan Original"}
                     </button>
 
                     <button
                         type="button"
-                        onClick={() => handleScanReceipt(true)}
+                        onClick={() => handleScanReceipt("enhanced")}
                         disabled={isScanning || isSaving}
                     >
-                        Scan Enhanced
+                        {scanMethod === "enhanced" ? "Scanning..." : "Scan Enhanced"}
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => handleScanReceipt("ai")}
+                        disabled={isScanning || isSaving}
+                    >
+                        {scanMethod === "ai" ? "Scanning with AI..." : "Scan with AI"}
                     </button>
                 </div>
                 
             )}
 
-            {/* Display scanning progress */}
-            {isScanning && (
+            {/* Display OCR scanning progress */}
+            {isScanning && scanMethod !== "ai" && (
                 <div>
                     <p>
                         {scanProgress === 0
@@ -192,6 +217,11 @@ export default function AddReceiptScreen({
                         max={100}
                     />
                 </div>
+            )}
+
+            {/* Display AI scanning progress */}
+            {scanMethod === "ai" && (
+                <AIScanProgress />
             )}
 
             {/* Display scanning errors */}
@@ -211,6 +241,11 @@ export default function AddReceiptScreen({
             {parsedReceipt && (
                 <section>
                     <h2>Detected Receipt Information</h2>
+
+                    <p>
+                        Review the detected information before saving.
+                        Some receipt details may be inaccurate.
+                    </p>
 
                     <p>
                         Vendor: {parsedReceipt.vendor ?? "Not detected"}
