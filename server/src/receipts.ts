@@ -4,8 +4,21 @@ import { pool } from "./db.ts";
 
 import { isValidPurchaseDate, parseAmountCents } from "./utils/validation";
 
+import { extractReceiptAI } from "./services/receiptAI.ts";
+
 // initialize the router
 const router = express.Router();
+
+const allowedImageTypes = [
+    "image/jpeg",
+    "image/png",
+    "image/webp"
+];
+
+const parseImage = express.raw({
+    type: allowedImageTypes,
+    limit: "10mb"
+});
 
 // create endpoint structure
 router.post("/", async (req, res, next) => {
@@ -112,5 +125,95 @@ router.post("/", async (req, res, next) => {
         next(error);
     }
 });
+
+// check the file signature
+function isSupportedImage(image: Buffer): boolean {
+    const isJPEG =
+        image[0] === 0xff &&
+        image[1] === 0xd8 &&
+        image[2] === 0xff;
+    
+    const isPNG =
+        image.subarray(0, 8).equals(
+            Buffer.from("89504e470d0a1a0a", "hex")
+        );
+    
+    const isWebP = 
+        image.toString("ascii", 0, 4) === "RIFF" &&
+        image.toString("ascii", 8, 12) === "WEBP";
+    
+    return isJPEG || isPNG || isWebP;
+}
+
+// extract receipt information using AI
+router.post("/extract", parseImage, async (req, res) => {
+    // validate content type
+    if (!req.is(allowedImageTypes)) {
+        res.status(415).json({
+            error: "Only JPEG, PNG, and WebP images are supported."
+        });
+
+        return;
+    }
+
+    // validate request body
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        res.status(400).json({
+            error: "A receipt image is required."
+        });
+
+        return;
+    }
+    
+    // store the image
+    const image = req.body;
+
+    // validate file signature
+    if (!isSupportedImage(image)) {
+        res.status(400).json({
+            error: "The uploaded file is not a supported image."
+        });
+
+        return;
+    }
+    
+    // extract receipt information
+    try {
+        const receipt = await extractReceiptAI(image);
+
+        res.status(200).json(receipt);
+    } catch (error) {
+        console.error("AI receipt extraction failed:", error);
+
+        if (
+            error instanceof Error &&
+            error.name === "TimeoutError"
+        ) {
+            res.status(504).json({
+                error: "Receipt extraction timed out. Please try again."
+            });
+
+            return;
+        }
+
+        res.status(502).json({
+            error: "Unable to extract receipt information. Please try again or enter the receipt manually."
+        });
+    }
+});
+
+const handleImageUploadError: express.ErrorRequestHandler = (error, _req, res, next) => {
+    if (error.type === "entity.too.large") {
+        res.status(413).json({
+            error: "Receipt image must be 10 MB or smaller."
+        });
+
+        return;
+    }
+
+    next (error);
+};
+
+router.use("/extract", handleImageUploadError);
 
 export default router;
