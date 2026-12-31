@@ -6,10 +6,12 @@ import AccountSelect from '../../components/AccountSelect';
 
 type ImportStatementScreenProps = {
     accounts: CardAccount[];
+    onReview: () => void;
 };
 
 export default function ImportStatementScreen({
-    accounts
+    accounts,
+    onReview
 }: ImportStatementScreenProps) {
     
     // state declarations
@@ -109,6 +111,12 @@ export default function ImportStatementScreen({
                     Still unmatched:{" "}
                     {importResult.imported - importResult.matched}
                 </p>
+                <button
+                    type="button"
+                    onClick={onReview}
+                >
+                    Review reconciliation
+                </button>
                 {/* <p>Batch ID: {importResult.batchId}</p> */}
             </div>
         )}

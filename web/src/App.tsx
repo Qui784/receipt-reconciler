@@ -3,10 +3,11 @@ import { useEffect, useState } from "react";
 import type { CardAccount } from "./types";
 import ImportStatementScreen from "./screens/import/ImportStatementScreen";
 import AddReceiptScreen from "./screens/receipts/AddReceiptScreen";
+import ReconciliationScreen from "./screens/reconciliation/ReconciliationScreen";
 
 import "./App.css";
 
-type Screen = 'import' | 'receipts';
+type Screen = 'import' | 'receipts' | 'reconciliation';
 
 export default function App() {
   const [currentScreen, setCurrentScreen] = useState<Screen>('import');
@@ -44,16 +45,30 @@ export default function App() {
         >
           Add Receipt
         </button>
+
+        <button
+          type="button"
+          onClick={() => setCurrentScreen("reconciliation")}
+        >
+          Reconciliation
+        </button>
       </nav>
 
       {accountError && <p role="alert">{accountError}</p>}
 
       {currentScreen === 'import' && (
-        <ImportStatementScreen accounts={accounts} />
+        <ImportStatementScreen 
+          accounts={accounts}
+          onReview={() => setCurrentScreen("reconciliation")} 
+        />
       )}
 
       {currentScreen === 'receipts' && (
         <AddReceiptScreen accounts={accounts} />
+      )}
+
+      {currentScreen === "reconciliation" && (
+        <ReconciliationScreen />
       )}
     </>
   );
