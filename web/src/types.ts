@@ -25,3 +25,23 @@ export type SavedReceipt = {
   card_account_id: number | null;
   matched: boolean;
 };
+
+export type ReconciliationStatus =
+  | "matched"
+  | "missing_receipt"
+  | "unmatched_receipt"
+  | "needs_review"
+  | "possible_match";
+
+export type ReconciliationRecord = {
+  transaction_id: number | null;
+  receipt_id: number | null;
+  description: string | null;
+  vendor: string | null;
+  posted_on: string | null;
+  issued_on: string | null;
+  amount_cents: string;
+  card: string | null;
+  category: string;
+  status: ReconciliationStatus;
+};
