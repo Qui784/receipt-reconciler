@@ -7,6 +7,7 @@ WITH candidates AS (
     SELECT
         r.id AS receipt_id,
         t.id AS transaction_id,
+        t.batch_id,
         r.vendor,
         r.amount_cents,
         r.issued_on,

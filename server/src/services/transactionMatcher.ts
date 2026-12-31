@@ -8,10 +8,11 @@ const matchCandidatesSQL = await readFile(
     "utf8"
 );
 
-// define each row's structure
+// define the candidate type
 export type MatchCandidate = {
     receipt_id: number;
     transaction_id: number;
+    batch_id: number;
     vendor: string;
     amount_cents: string;
     issued_on: Date;
@@ -60,7 +61,7 @@ export function buildMatchPreview(
     );
 
     // count unique transactions
-    const amiguousTransactionIds = new Set(
+    const ambiguousTransactionIds = new Set(
         ambiguousPairs.map(
             (candidate) => candidate.transaction_id
         )
@@ -72,7 +73,7 @@ export function buildMatchPreview(
         ambiguousPairs,
         eligibleCount: eligibleMatches.length,
         ambiguousReceiptCount: ambiguousReceiptIds.size,
-        ambiguousTransactionCount: amiguousTransactionIds.size
+        ambiguousTransactionCount: ambiguousTransactionIds.size
     }
 }
 
@@ -82,4 +83,56 @@ export async function previewMatches(
     const candidates = await findMatchCandidates(client);
 
     return buildMatchPreview(candidates);
+}
+
+// define matching scope
+type MatchScope =
+    | { batchId: number }
+    | {receiptId: number };
+
+// save matches
+export async function saveMatches(
+    client: PoolClient,
+    scope: MatchScope
+) {
+    // prevent simultaneous matching operations
+    await client.query(
+        "SELECT pg_advisory_xact_lock(71002)" // change to realtor-specific lock after auth
+    );
+
+    // eligible matches
+    const { eligibleMatches } = await previewMatches(client);
+
+    let matched = 0;
+
+    // iterate through eligible matches
+    for (const pair of eligibleMatches) {
+        const inScope = "batchId" in scope
+            ? pair.batch_id === scope.batchId
+            : pair.receipt_id === scope.receiptId;
+        
+        if (!inScope) continue;
+
+        // insert the matching record
+        const result = await client.query(
+            `INSERT INTO receipt_match
+                (
+                    receipt_id,
+                    transaction_id,
+                    source,
+                    confidence_pct
+                )
+            VALUES ($1, $2, 'algorithm', $3)
+            ON CONFLICT DO NOTHING`,
+            [
+                pair.receipt_id,
+                pair.transaction_id,
+                95
+            ]
+        );
+
+        matched += result.rowCount ?? 0;
+    }
+
+    return matched;
 }

@@ -4,6 +4,7 @@ import express from "express";
 import { createHash } from "node:crypto";
 import { pool } from "./db.ts";
 import { isValidPurchaseDate, parseAmountCents } from "./utils/validation.ts";
+import { saveMatches } from "./services/transactionMatcher.ts";
 
 const router = express.Router();
 
@@ -208,8 +209,13 @@ router.post(
                     );
                 }
 
+                const matched = await saveMatches(client, {
+                    batchId
+                });
+
                 await client.query("COMMIT");
-                res.status(201).json({ batchId, accountId, imported: transactions.length });
+
+                res.status(201).json({ batchId, accountId, imported: transactions.length, matched });
             } catch (error) {
                 await client.query("ROLLBACK")
                 throw error;
