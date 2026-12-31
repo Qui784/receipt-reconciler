@@ -3,6 +3,7 @@ import express from "express";
 import importsRouter from "./imports.ts";
 import { pool } from "./db.ts";
 import receiptsRouter from "./receipts.ts";
+import reconciliationRouter from "./reconciliation.ts";
 
 const app = express();
 
@@ -10,6 +11,7 @@ app.use(express.json());
 
 app.use("/api/imports", importsRouter);
 app.use("/api/receipts", receiptsRouter);
+app.use("/api/reconciliation", reconciliationRouter);
 
 const port = Number(process.env.PORT ?? 3000);
 
