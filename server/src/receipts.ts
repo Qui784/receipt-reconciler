@@ -6,6 +6,8 @@ import { isValidPurchaseDate, parseAmountCents } from "./utils/validation";
 
 import { extractReceiptAI } from "./services/receiptAI.ts";
 
+import { saveMatches } from "./services/transactionMatcher.ts";
+
 // initialize the router
 const router = express.Router();
 
@@ -85,29 +87,50 @@ router.post("/", async (req, res, next) => {
 
     // database query to insert receipt into PostgreSQL
     try {
-        const result = await pool.query(
-            `INSERT INTO receipt (
-                vendor,
-                issued_on,
-                amount_cents,
-                card_account_id
-            )
-            VALUES ($1, $2, $3, $4)
-            RETURNING
-                id,
-                vendor,
-                issued_on::text AS issued_on,
-                amount_cents,
-                card_account_id`,
-            [
-                vendor.trim(),
-                issued_on,
-                amountCents.toString(),
-                card_account_id
-            ]
-        );
+        const client = await pool.connect();
+        
+        try {
+            await client.query("BEGIN");
+            const result = await client.query(
+                `INSERT INTO receipt (
+                    vendor,
+                    issued_on,
+                    amount_cents,
+                    card_account_id
+                )
+                VALUES ($1, $2, $3, $4)
+                RETURNING
+                    id,
+                    vendor,
+                    issued_on::text AS issued_on,
+                    amount_cents,
+                    card_account_id`,
+                [
+                    vendor.trim(),
+                    issued_on,
+                    amountCents.toString(),
+                    card_account_id
+                ]
+            );
 
-        res.status(201).json(result.rows[0]);
+            const receipt = result.rows[0];
+
+            const count = await saveMatches(client, {
+                receiptId: receipt.id
+            });
+
+            await client.query("COMMIT")
+
+            res.status(201).json({
+                ...receipt,
+                matched: count === 1
+            });
+        } catch (error) {
+            await client.query("ROLLBACK");
+            throw error;
+        } finally {
+            client.release();
+        }
 
     } catch (error) {
         if (
