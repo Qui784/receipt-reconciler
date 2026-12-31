@@ -104,7 +104,12 @@ export default function ImportStatementScreen({
             <div role="status">
                 <h3>Statement imported successfully!</h3>
                 <p>Transactions imported: {importResult.imported}</p>
-                <p>Batch ID: {importResult.batchId}</p>
+                <p>Matched: {importResult.matched}</p>
+                <p>
+                    Still unmatched:{" "}
+                    {importResult.imported - importResult.matched}
+                </p>
+                {/* <p>Batch ID: {importResult.batchId}</p> */}
             </div>
         )}
         {error && (

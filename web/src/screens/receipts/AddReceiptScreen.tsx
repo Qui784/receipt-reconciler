@@ -345,8 +345,12 @@ export default function AddReceiptScreen({
             {savedReceipt && (
                 <div role="status">
                     <h3>Receipt saved successfully!</h3>
-                    <p>Receipt ID: {savedReceipt.id}</p>
-                    <p>Vendor: {savedReceipt.vendor}</p>
+                    {/* <p>Receipt ID: {savedReceipt.id}</p> */}
+                    <p>
+                        {savedReceipt.matched
+                            ? "Matched to a card transaction."
+                            : "Saved without a match."}
+                    </p>
                 </div>
             )}
 
