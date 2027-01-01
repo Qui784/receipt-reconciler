@@ -23,3 +23,23 @@ export async function getReconciliation(
 
     return data;
 }
+
+// run matching algorithm
+export async function runMatching(): Promise<number> {
+    const response = await fetch("/api/reconciliation/run", {
+        method: "POST"
+    });
+
+    if (!response.ok)
+    {
+        throw new Error ("Unable to run matching algorithm.");
+    }
+
+    const data = await response.json();
+
+    if (!Number.isInteger(data?.matched) || data.matched < 0) {
+        throw new Error ("Invalid matching response.");
+    }
+
+    return data.matched;
+}
