@@ -30,6 +30,16 @@ app.get("/api/accounts", async (_req, res, next) => {
   }
 });
 
+app.get("/api/categories", async (_req, res, next) => {
+  try {
+    const result = await pool.query("SELECT id, name FROM category ORDER BY name");
+
+    res.json(result.rows);
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.listen(port, () => {
   console.log(`Receipt Reconciler listening on port ${port}`);
 });

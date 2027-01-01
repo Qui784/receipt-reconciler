@@ -1,11 +1,8 @@
 /* Handle receipt creation and operations */
 import express from "express";
 import { pool } from "./db.ts";
-
 import { isValidPurchaseDate, parseAmountCents } from "./utils/validation";
-
 import { extractReceiptAI } from "./services/receiptAI.ts";
-
 import { saveMatches } from "./services/transactionMatcher.ts";
 
 // initialize the router
@@ -29,7 +26,8 @@ router.post("/", async (req, res, next) => {
         vendor, 
         issued_on, 
         amount, 
-        card_account_id = null
+        card_account_id = null,
+        category_id = null
     } = req.body ?? {};
 
     // validate the vendor
@@ -85,6 +83,23 @@ router.post("/", async (req, res, next) => {
         return;
     }
 
+    // validate the optional category
+    if (
+        category_id !== null &&
+        (
+            !Number.isInteger(category_id) ||
+            category_id <= 0 ||
+            category_id > 2147483647
+        )
+    ) {
+        res.status(400).json({
+            field: "category_id",
+            error: "Invalid category ID."
+        });
+
+        return;
+    }
+
     // database query to insert receipt into PostgreSQL
     try {
         const client = await pool.connect();
@@ -96,20 +111,23 @@ router.post("/", async (req, res, next) => {
                     vendor,
                     issued_on,
                     amount_cents,
-                    card_account_id
+                    card_account_id,
+                    category_id
                 )
-                VALUES ($1, $2, $3, $4)
+                VALUES ($1, $2, $3, $4, $5)
                 RETURNING
                     id,
                     vendor,
                     issued_on::text AS issued_on,
                     amount_cents,
-                    card_account_id`,
+                    card_account_id,
+                    category_id`,
                 [
                     vendor.trim(),
                     issued_on,
                     amountCents.toString(),
-                    card_account_id
+                    card_account_id,
+                    category_id
                 ]
             );
 
@@ -136,13 +154,26 @@ router.post("/", async (req, res, next) => {
         if (
             error instanceof Error &&
             "code" in error &&
-            error.code === "23503"
+            error.code === "23503" &&
+            "constraint" in error
         ) {
-            res.status(400).json({
-                field: "card_account_id",
-                error: "The selected card account does not exist."
-            });
-            return;
+            if (error.constraint === "receipt_category_id_fkey") {
+                res.status(400).json({
+                    field: "category_id",
+                    error: "The selected category does not exist."
+                });
+
+                return;
+            }
+
+            if (error.constraint === "receipt_card_account_id_fkey") {
+                res.status(400).json({
+                    field: "card_account_id",
+                    error: "The selected card account does not exist."
+                });
+                
+                return;
+            }
         }
 
         next(error);
