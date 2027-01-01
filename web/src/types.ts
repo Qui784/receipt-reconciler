@@ -15,6 +15,7 @@ export type NewReceipt = {
   issued_on: string;
   amount: string;
   card_account_id: number | null;
+  category_id: number | null;
 };
 
 export type SavedReceipt = {
@@ -23,6 +24,7 @@ export type SavedReceipt = {
   issued_on: string;
   amount_cents: string;
   card_account_id: number | null;
+  category_id: number | null;
   matched: boolean;
 };
 
@@ -44,4 +46,9 @@ export type ReconciliationRecord = {
   card: string | null;
   category: string;
   status: ReconciliationStatus;
+};
+
+export type Category = {
+  id: number;
+  name: string;
 };
