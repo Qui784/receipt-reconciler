@@ -88,7 +88,8 @@ export async function previewMatches(
 // define matching scope
 type MatchScope =
     | { batchId: number }
-    | {receiptId: number };
+    | {receiptId: number }
+    | { all: true };
 
 // save matches
 export async function saveMatches(
@@ -107,9 +108,10 @@ export async function saveMatches(
 
     // iterate through eligible matches
     for (const pair of eligibleMatches) {
-        const inScope = "batchId" in scope
-            ? pair.batch_id === scope.batchId
-            : pair.receipt_id === scope.receiptId;
+        const inScope = 
+            ("all" in scope && scope.all) ||
+            ("batchId" in scope && pair.batch_id === scope.batchId) ||
+            ("receiptId" in scope && pair.receipt_id === scope.receiptId);
         
         if (!inScope) continue;
 
