@@ -3,14 +3,15 @@ import { useEffect, useState } from "react";
 import ImportStatementScreen from "./screens/import/ImportStatementScreen";
 import AddReceiptScreen from "./screens/receipts/AddReceiptScreen";
 import ReconciliationScreen from "./screens/reconciliation/ReconciliationScreen";
+import DashboardScreen from "./screens/dashboard/DashboardScreen";
 import type { CardAccount, Category } from "./types";
 
 import "./App.css";
 
-type Screen = 'import' | 'receipts' | 'reconciliation';
+type Screen = | 'dashboard' | 'import' | 'receipts' | 'reconciliation';
 
 export default function App() {
-	const [currentScreen, setCurrentScreen] = useState<Screen>('import');
+	const [currentScreen, setCurrentScreen] = useState<Screen>('dashboard');
 	const [accounts, setAccounts] = useState<CardAccount[]>([]);
 	const [accountError, setAccountError] = useState<string | null>(null);
 	const [categories, setCategories] = useState<Category[]>([]);
@@ -55,6 +56,13 @@ export default function App() {
 			<nav>
 				<button
 					type="button"
+					onClick={() => setCurrentScreen('dashboard')}
+				>
+					Dashboard
+				</button>
+
+				<button
+					type="button"
 					onClick={() => setCurrentScreen('import')}
 				>
 					Import Statement
@@ -78,6 +86,14 @@ export default function App() {
 			{accountError && <p role="alert">{accountError}</p>}
 
 			{categoryError && <p role="alert">{categoryError}</p>}
+
+			{currentScreen === "dashboard" && (
+				<DashboardScreen
+					onImport={() => setCurrentScreen("import")}
+					onAddReceipt={() => setCurrentScreen("receipts")}
+					onReview={() => setCurrentScreen("reconciliation")}
+				/>
+			)}
 
 			{currentScreen === 'import' && (
 				<ImportStatementScreen
