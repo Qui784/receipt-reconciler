@@ -3,7 +3,7 @@ import { useState } from "react";
 import { createReceipt, extractReceiptAI } from "../../api/receipts";
 import AccountSelect from "../../components/AccountSelect";
 import ReceiptImagePicker from "../../components/ReceiptImagePicker";
-import type { CardAccount, SavedReceipt } from "../../types";
+import type { CardAccount, Category, SavedReceipt } from "../../types";
 import { parseReceiptText, type ParsedReceipt } from "../../utils/parseReceiptText";
 import { preprocessReceipt } from "../../utils/preprocessReceipt";
 import { scanReceipt } from "../../utils/receiptOCR";
@@ -11,17 +11,20 @@ import AIScanProgress from "../../components/AIScanProgress";
 
 type AddReceiptScreenProps = {
     accounts: CardAccount[];
+    categories: Category[];
 };
 
 type ScanMethod = "original" | "enhanced" | "ai";
 
 export default function AddReceiptScreen({
-    accounts
+    accounts,
+    categories
 }: AddReceiptScreenProps) {
     const [vendor, setVendor] = useState('');
     const [issuedOn, setIssuedOn] = useState('');
     const [amount, setAmount] = useState('');
     const [accountId, setAccountId] = useState<number | null>(null);
+    const [categoryId, setCategoryId] = useState<number | null>(null);
     
     const [receiptImage, setReceiptImage] = useState<File | null>(null);
 
@@ -45,7 +48,8 @@ export default function AddReceiptScreen({
             vendor: vendor.trim(),
             issued_on: issuedOn,
             amount: amount.trim(),
-            card_account_id: accountId
+            card_account_id: accountId,
+            category_id: categoryId
         };
 
         setIsSaving(true);
@@ -61,6 +65,7 @@ export default function AddReceiptScreen({
             setIssuedOn("");
             setAmount("");
             setAccountId(null);
+            setCategoryId(null);
             handleReceiptImageChange(null);
         } catch (error) {
             if (error instanceof Error) {
@@ -141,6 +146,7 @@ export default function AddReceiptScreen({
             setIssuedOn("");
             setAmount("");
             setAccountId(null);
+            setCategoryId(null);
         }
     }
 
@@ -327,6 +333,33 @@ export default function AddReceiptScreen({
                     placeholder="Unknown card"
                     disabled={isSaving}
                 />
+
+                <label>
+                    Expense Category
+
+                    <select
+                        value={categoryId ?? ""}
+                        disabled={isSaving}
+                        onChange={(event) => {
+                            const value = event.currentTarget.value;
+
+                            setCategoryId(value === "" ? null : Number(value));
+                        }}
+                    >
+                        <option value="">
+                            Uncategorized
+                        </option>
+
+                        {categories.map((category) => (
+                            <option
+                                key={category.id}
+                                value={category.id}
+                            >
+                                {category.name}
+                            </option>
+                        ))}
+                    </select>
+                </label>
 
                  <button
                     type="submit"
