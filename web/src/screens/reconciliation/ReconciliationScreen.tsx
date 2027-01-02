@@ -1,9 +1,9 @@
 /* Display and filter records */
 import { useEffect, useState } from "react";
-import { getReconciliation } from "../../api/reconciliation";
+import { getReconciliation, runMatching } from "../../api/reconciliation";
 import StatusBadge from "../../components/StatusBadge";
-import { formatCurrency, formatDate } from "../../utils/formatters";
 import type { ReconciliationRecord, ReconciliationStatus } from "../../types";
+import { formatCurrency, formatDate } from "../../utils/formatters";
 
 // define the filter type
 type StatusFilter = 
@@ -18,6 +18,9 @@ export default function ReconciliationScreen() {
     const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
     const [search, setSearch] = useState("");
     const [refreshKey, setRefreshKey] = useState(0);
+    const [isMatching, setIsMatching] = useState(false);
+    const [matchMessage, setMatchMessage] = useState<string | null>(null);
+    const [matchError, setMatchError] = useState<string | null>(null);
 
     // retrieve records
     useEffect(() => {
@@ -51,6 +54,28 @@ export default function ReconciliationScreen() {
         setLoading(true);
         setError(null);
         setRefreshKey((previous) => previous + 1);
+    }
+
+    async function handleRunMatching() {
+        setIsMatching(true);
+        setMatchMessage(null);
+        setMatchError(null);
+
+        try {
+            const result = await runMatching();
+
+            if (result > 0) {
+                setMatchMessage(`Successfully matched ${result} transaction${result === 1 ? "" : "s"}.`);
+            } else if (result === 0){
+                setMatchMessage("No new matches found.")
+            }
+
+            handleRefresh();
+        } catch (error) {
+            setMatchError(error instanceof Error ? error.message : "Unable to run matching.");
+        } finally {
+            setIsMatching(false);
+        }
     }
 
     // calculate statistics
@@ -95,11 +120,27 @@ export default function ReconciliationScreen() {
                 <button
                     type="button"
                     onClick={handleRefresh}
-                    disabled={loading}
+                    disabled={loading || isMatching}
                 >
                     {loading ? "Refreshing..." : "Refresh"}
                 </button>
+
+                <button
+                    type="button"
+                    onClick={handleRunMatching}
+                    disabled={isMatching || loading}
+                >
+                    {isMatching ? "Matching..." : "Run Matching"}
+                </button>
             </header>
+
+            {matchMessage && (
+                <p role="status">{matchMessage}</p>
+            )}
+
+            {matchError && (
+                <p role="alert">{matchError}</p>
+            )}
 
             <section>
                 <h2>Overview</h2>
