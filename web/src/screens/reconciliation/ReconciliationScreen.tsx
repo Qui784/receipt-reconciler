@@ -63,7 +63,7 @@ export default function ReconciliationScreen() {
 
         try {
             const result = await runMatching();
-            
+
             if (result > 0) {
                 setMatchMessage(`Successfully matched ${result} transaction${result === 1 ? "" : "s"}.`);
             } else if (result === 0){
