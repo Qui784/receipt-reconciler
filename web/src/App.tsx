@@ -4,11 +4,10 @@ import ImportStatementScreen from "./screens/import/ImportStatementScreen";
 import AddReceiptScreen from "./screens/receipts/AddReceiptScreen";
 import ReconciliationScreen from "./screens/reconciliation/ReconciliationScreen";
 import DashboardScreen from "./screens/dashboard/DashboardScreen";
-import type { CardAccount, Category } from "./types";
+import type { CardAccount, Category, Screen } from "./types";
+import Sidebar from "./components/Sidebar";
 
 import "./App.css";
-
-type Screen = | 'dashboard' | 'import' | 'receipts' | 'reconciliation';
 
 export default function App() {
 	const [currentScreen, setCurrentScreen] = useState<Screen>('dashboard');
@@ -52,66 +51,47 @@ export default function App() {
 	}, []);
 
 	return (
-		<>
-			<nav>
-				<button
-					type="button"
-					onClick={() => setCurrentScreen('dashboard')}
-				>
-					Dashboard
-				</button>
+		<div className="app-layout">
+			<Sidebar
+				currentScreen={currentScreen}
+				onNavigate={setCurrentScreen}
+			/>
 
-				<button
-					type="button"
-					onClick={() => setCurrentScreen('import')}
-				>
-					Import Statement
-				</button>
+			<div className="app-content">
+				{accountError && (
+					<p role="alert">{accountError}</p>
+				)}
 
-				<button
-					type="button"
-					onClick={() => setCurrentScreen('receipts')}
-				>
-					Add Receipt
-				</button>
+				{categoryError && (
+					<p role="alert">{categoryError}</p>
+				)}
 
-				<button
-					type="button"
-					onClick={() => setCurrentScreen("reconciliation")}
-				>
-					Reconciliation
-				</button>
-			</nav>
+				{currentScreen === "dashboard" && (
+					<DashboardScreen
+						onImport={() => setCurrentScreen("import")}
+						onAddReceipt={() => setCurrentScreen("receipts")}
+						onReview={() => setCurrentScreen("reconciliation")}
+					/>
+				)}
 
-			{accountError && <p role="alert">{accountError}</p>}
+				{currentScreen === "import" && (
+					<ImportStatementScreen
+						accounts={accounts}
+						onReview={() => setCurrentScreen("reconciliation")}
+					/>
+				)}
 
-			{categoryError && <p role="alert">{categoryError}</p>}
+				{currentScreen === "receipts" && (
+					<AddReceiptScreen
+						accounts={accounts}
+						categories={categories}
+					/>
+				)}
 
-			{currentScreen === "dashboard" && (
-				<DashboardScreen
-					onImport={() => setCurrentScreen("import")}
-					onAddReceipt={() => setCurrentScreen("receipts")}
-					onReview={() => setCurrentScreen("reconciliation")}
-				/>
-			)}
-
-			{currentScreen === 'import' && (
-				<ImportStatementScreen
-					accounts={accounts}
-					onReview={() => setCurrentScreen("reconciliation")}
-				/>
-			)}
-
-			{currentScreen === 'receipts' && (
-				<AddReceiptScreen 
-					accounts={accounts}
-					categories={categories}
-				/>
-			)}
-
-			{currentScreen === "reconciliation" && (
-				<ReconciliationScreen />
-			)}
-		</>
+				{currentScreen === "reconciliation" && (
+					<ReconciliationScreen />
+				)}
+			</div>
+		</div>
 	);
 }
