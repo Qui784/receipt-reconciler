@@ -11,6 +11,14 @@ import { calculateDashboardStats } from "../../utils/dashboardStats";
 
 import type { ReconciliationRecord } from "../../types";
 
+/* Styling and Icon imports */
+import "./DashboardScreen.css";
+import {
+    FileUp,
+    Plus,
+    ArrowRight,
+} from "lucide-react";
+
 type DashboardScreenProps = {
     onImport: () => void;
     onAddReceipt: () => void;
@@ -94,21 +102,26 @@ export default function DashboardScreen({
                 <div className="dashboard-actions">
                     <button
                         type="button"
+                        className="btn btn-secondary"
                         onClick={onImport}
                     >
+                        <FileUp size={18} />
                         Import Statement
                     </button>
 
                     <button
                         type="button"
+                        className="btn btn-primary"
                         onClick={onAddReceipt}
                     >
+                        <Plus size={18} />
                         Add Receipt
                     </button>
                 </div>
             </header>
 
             <section className="stats-grid">
+                {/* Three summary cards */}
                 <StatCard
                     title="Net Statement Activity"
                     value={formatCurrency(
@@ -130,63 +143,69 @@ export default function DashboardScreen({
                 />
             </section>
 
-            <section className="dashboard-panel">
-                <h2>Reconciliation Progress</h2>
+            <div className="dashboard-overview">
+                <section className="dashboard-panel">
+                    <h2>Reconciliation Progress</h2>
 
-                <p>{stats.reconciliationRate.toFixed(2)}%</p>
+                    <p className="progress-percentage">
+                        {stats.reconciliationRate.toFixed(2)}%
+                    </p>
 
-                <progress
-                    aria-label="Reconciliation proress"
-                    value={stats.reconciliationRate}
-                    max={100}
-                />
+                    <progress
+                        aria-label="Reconciliation progress"
+                        value={stats.reconciliationRate}
+                        max={100}
+                    />
 
-                <p>
-                    {stats.matchedTransactions} of{" "}
-                    {stats.totalTransactions} transactions reconciled
-                </p>
+                    <p>
+                        {stats.matchedTransactions} of{" "}
+                        {stats.totalTransactions} transactions reconciled
+                    </p>
 
-                <p>
-                    {stats.unmatchedTransactions} transactions
-                    still require reconciliation.
-                </p>
+                    <p>
+                        {stats.unmatchedTransactions} transactions
+                        still require reconciliation.
+                    </p>
 
-                <button
-                    type="button"
-                    onClick={onReview}
-                >
-                    Review Transactions
-                </button>
-            </section>
+                    <button
+                        type="button"
+                        className="btn btn-text"
+                        onClick={onReview}
+                    >
+                        Review Transactions
+                        <ArrowRight size={16} />
+                    </button>
+                </section>
 
-            <section className="dashboard-panel">
-                <h2>Activity by Category</h2>
+                <section className="dashboard-panel">
+                    <h2>Activity by Category</h2>
 
-                {stats.categoryTotals.length === 0 ? (
-                    <p>Import a statement to see category totals.</p>
-                ): (
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Category</th>
-                                <th>Amount</th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
-                            {stats.categoryTotals.map((item) => (
-                                <tr key={item.category}>
-                                    <td>{item.category}</td>
-
-                                    <td>
-                                        {formatCurrency(item.amountCents.toString())}
-                                    </td>
+                    {stats.categoryTotals.length === 0 ? (
+                        <p>Import a statement to see category totals.</p>
+                    ): (
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Category</th>
+                                    <th>Amount</th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                )}
-            </section>
+                            </thead>
+
+                            <tbody>
+                                {stats.categoryTotals.map((item) => (
+                                    <tr key={item.category}>
+                                        <td>{item.category}</td>
+
+                                        <td>
+                                            {formatCurrency(item.amountCents.toString())}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    )}
+                </section>
+            </div>
 
             <section className="dashboard-panel">
                 <h2>Recent Activity</h2>
@@ -200,7 +219,7 @@ export default function DashboardScreen({
                                 <tr>
                                     <th>Date</th>
                                     <th>Vendor</th>
-                                    <th>Amount</th>
+                                    <th className="amount">Amount</th>
                                     <th>Status</th>
                                 </tr>
                             </thead>
@@ -222,7 +241,7 @@ export default function DashboardScreen({
                                             {record.vendor ?? record.description ?? "Unknown"}
                                         </td>
 
-                                        <td>
+                                        <td className="amount">
                                             {formatCurrency(record.amount_cents)}
                                         </td>
 
@@ -238,9 +257,11 @@ export default function DashboardScreen({
 
                 <button
                     type="button"
+                    className="btn btn-text"
                     onClick={onReview}
                 >
                     View All Activity
+                    <ArrowRight size={16} />
                 </button>
             </section>
         </main>

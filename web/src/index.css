@@ -129,3 +129,57 @@ img {
     outline: 3px solid var(--color-primary);
     outline-offset: 3px;
 }
+
+/* Reusable buttons */
+.btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-sm);
+
+	min-height: 44px;
+	padding: 12px 20px;
+
+	border: 1px solid transparent;
+	border-radius: var(--radius-md);
+
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 1.2;
+
+	transition:
+		background-color 0.2s ease,
+		border-color 0.2s ease;
+}
+
+.btn-primary {
+	background-color: var(--color-primary);
+	color: white;
+}
+
+.btn-primary:hover:not(:disabled) {
+	background-color: var(--color-primary-dark);
+}
+
+.btn-secondary {
+	background-color: var(--color-surface);
+	color: var(--color-primary-dark);
+	border-color: var(--color-sage-light);
+}
+
+.btn-secondary:hover:not(:disabled) {
+	background-color: var(--color-background);
+	border-color: var(---color-primary);
+}
+
+.btn-text {
+	background-color: transparent;
+	color: var(--color-primary-dark);
+	border: none;
+	padding: 8px 0;
+	font-weight: 700;
+}
+
+.btn-text:hover:not(:disabled) {
+    text-decoration: underline;
+}
